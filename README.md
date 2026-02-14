@@ -176,19 +176,3 @@ Pour tester l'application :
 - `useCallback` pour fonctions stables
 - Pas de librairie externe (Redux, MobX, etc.)
 
-## 📝 Améliorations possibles
-
-- [ ] WebSocket pour vraie synchronisation temps réel
-- [ ] Pagination infinie avec scroll
-- [ ] Filtres et recherche
-- [ ] Mode hors ligne avec cache local
-- [ ] Tests unitaires et d'intégration
-- [ ] Authentification utilisateur
-
-## 👨‍💻 Auteur
-
-Candidat pour le poste chez Mately - Test technique 2026
-
-## 📧 Contact
-
-recrutement@mately.gg
