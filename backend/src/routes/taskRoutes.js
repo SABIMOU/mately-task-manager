@@ -4,7 +4,7 @@ const taskController = require('../controllers/taskController');
 
 /**
  * GET /api/tasks?after=<date>
- * Récupère les tâches créées après une certaine date (max 20)
+ * Tâches par pages de 20. « cursor » reprend après la dernière tâche reçue.
  */
 router.get('/tasks', taskController.getTasks);
 

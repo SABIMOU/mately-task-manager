@@ -1,11 +1,22 @@
-import React from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { getStatusColor, getStatusLabel, formatDate } from '../utils/formatters';
 
 /**
- * Composant pour afficher une tâche individuelle
+ * Affiche une tâche. Une tâche qui vient d'arriver apparaît en glissant.
  */
-const TaskItem = ({ task, animatedValue }) => {
+const TaskItem = ({ task, isNew }) => {
+  const animatedValue = useRef(new Animated.Value(isNew ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(animatedValue, {
+      toValue: 1,
+      useNativeDriver: Platform.OS !== 'web',
+      tension: 50,
+      friction: 7,
+    }).start();
+  }, [animatedValue]);
+
   const statusColor = getStatusColor(task.status);
   const statusLabel = getStatusLabel(task.status);
   
@@ -100,4 +111,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default TaskItem;
+export default React.memo(TaskItem);

@@ -1,26 +1,15 @@
 const mongoose = require('mongoose');
 
+const STATUTS = ['todo', 'in_progress', 'done'];
+
 const taskSchema = new mongoose.Schema({
-  title: {
-    type: String,
-    required: true,
-    trim: true
-  },
-  status: {
-    type: String,
-    enum: ['todo', 'in_progress', 'done'],
-    default: 'todo'
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-    index: true // Index pour optimiser les requêtes avec "after"
-  }
+  title: { type: String, required: true, trim: true, maxlength: 200 },
+  status: { type: String, enum: STATUTS, default: 'todo' },
+  createdAt: { type: Date, default: Date.now },
 });
 
-// Index pour améliorer les performances des requêtes de pagination
-taskSchema.index({ createdAt: -1 });
+// Même ordre que la liste : l'identifiant départage deux tâches créées à la même milliseconde.
+taskSchema.index({ createdAt: 1, _id: 1 });
 
-const Task = mongoose.model('Task', taskSchema);
-
-module.exports = Task;
+module.exports = mongoose.model('Task', taskSchema);
+module.exports.STATUTS = STATUTS;

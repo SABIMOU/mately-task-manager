@@ -1,167 +1,26 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import {
-  StyleSheet,
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
   ActivityIndicator,
-  StatusBar,
-  Animated,
+  FlatList,
   RefreshControl,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import TaskItem from './src/components/TaskItem';
-import { getTasks, startSimulation } from './src/services/api';
+import useTasks from './src/hooks/useTasks';
 
 export default function App() {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [simulationRunning, setSimulationRunning] = useState(false);
-  const [lastFetchDate, setLastFetchDate] = useState(null);
-  
-  // Référence pour l'intervalle de polling
-  const pollingInterval = useRef(null);
-  
-  // Map pour stocker les valeurs d'animation de chaque tâche
-  const animatedValues = useRef(new Map());
+  const {
+    tasks, newIds, loading, refreshing, simulationRunning, error, refresh, simulate,
+  } = useTasks();
 
-  /**
-   * Récupère les tâches initiales au chargement
-   */
-  const fetchInitialTasks = useCallback(async () => {
-    try {
-      setLoading(true);
-      const fetchedTasks = await getTasks();
-      setTasks(fetchedTasks);
-      
-      // Sauvegarder la date de la tâche la plus récente
-      if (fetchedTasks.length > 0) {
-        const mostRecentDate = new Date(fetchedTasks[fetchedTasks.length - 1].createdAt);
-        setLastFetchDate(mostRecentDate);
-      } else {
-        setLastFetchDate(new Date());
-      }
-    } catch (error) {
-      console.error('Erreur lors du chargement initial:', error);
-      alert('Impossible de charger les tâches. Vérifiez que le serveur est démarré.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  /**
-   * Récupère uniquement les nouvelles tâches (polling)
-   */
-  const fetchNewTasks = useCallback(async () => {
-    if (!lastFetchDate) return;
-    
-    try {
-      const newTasks = await getTasks(lastFetchDate);
-      
-      // Ne mettre à jour que s'il y a de nouvelles tâches
-      if (newTasks.length > 0) {
-        console.log(`📥 ${newTasks.length} nouvelle(s) tâche(s) reçue(s)`);
-        
-        // Créer des animations pour les nouvelles tâches
-        newTasks.forEach(task => {
-          const animValue = new Animated.Value(0);
-          animatedValues.current.set(task._id, animValue);
-          
-          // Animer l'apparition
-          Animated.spring(animValue, {
-            toValue: 1,
-            useNativeDriver: true,
-            tension: 50,
-            friction: 7,
-          }).start();
-        });
-        
-        // Ajouter les nouvelles tâches à la liste existante
-        setTasks(prevTasks => [...prevTasks, ...newTasks]);
-        
-        // Mettre à jour la date de référence
-        const mostRecentDate = new Date(newTasks[newTasks.length - 1].createdAt);
-        setLastFetchDate(mostRecentDate);
-      }
-    } catch (error) {
-      console.error('Erreur lors de la récupération des nouvelles tâches:', error);
-    }
-  }, [lastFetchDate]);
-
-  /**
-   * Démarre la simulation de création de tâches
-   */
-  const handleStartSimulation = useCallback(async () => {
-    try {
-      setSimulationRunning(true);
-      const response = await startSimulation();
-      console.log('✅ Simulation démarrée:', response.message);
-      
-      // Arrêter automatiquement après 55 secondes (10 tâches * 5s + marge)
-      setTimeout(() => {
-        setSimulationRunning(false);
-        console.log('✅ Simulation terminée');
-      }, 55000);
-    } catch (error) {
-      console.error('Erreur lors du démarrage de la simulation:', error);
-      alert('Erreur lors du démarrage de la simulation');
-      setSimulationRunning(false);
-    }
-  }, []);
-
-  /**
-   * Rafraîchissement manuel
-   */
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await fetchInitialTasks();
-    setRefreshing(false);
-  }, [fetchInitialTasks]);
-
-  /**
-   * Chargement initial
-   */
-  useEffect(() => {
-    fetchInitialTasks();
-  }, [fetchInitialTasks]);
-
-  /**
-   * Polling automatique toutes les 5 secondes
-   */
-  useEffect(() => {
-    // Démarrer le polling
-    pollingInterval.current = setInterval(() => {
-      fetchNewTasks();
-    }, 5000);
-
-    // Nettoyer l'intervalle au démontage
-    return () => {
-      if (pollingInterval.current) {
-        clearInterval(pollingInterval.current);
-      }
-    };
-  }, [fetchNewTasks]);
-
-  /**
-   * Rendu d'une tâche avec animation
-   */
-  const renderTask = useCallback(({ item }) => {
-    let animValue = animatedValues.current.get(item._id);
-    
-    // Créer une animation si elle n'existe pas
-    if (!animValue) {
-      animValue = new Animated.Value(1);
-      animatedValues.current.set(item._id, animValue);
-    }
-    
-    return <TaskItem task={item} animatedValue={animValue} />;
-  }, []);
-
-  /**
-   * Clé unique pour chaque tâche
-   */
-  const keyExtractor = useCallback((item) => item._id, []);
+  const renderTask = useCallback(
+    ({ item }) => <TaskItem task={item} isNew={newIds.has(item._id)} />,
+    [newIds],
+  );
 
   if (loading) {
     return (
@@ -184,11 +43,17 @@ export default function App() {
         </Text>
       </View>
 
+      {error && (
+        <View style={styles.errorBanner} accessibilityRole="alert">
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
+
       {/* Liste des tâches */}
       <FlatList
         data={tasks}
         renderItem={renderTask}
-        keyExtractor={keyExtractor}
+        keyExtractor={(item) => item._id}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
@@ -203,7 +68,7 @@ export default function App() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={handleRefresh}
+            onRefresh={refresh}
             colors={['#3B82F6']}
           />
         }
@@ -216,7 +81,7 @@ export default function App() {
             styles.simulateButton,
             simulationRunning && styles.simulateButtonDisabled
           ]}
-          onPress={handleStartSimulation}
+          onPress={simulate}
           disabled={simulationRunning}
         >
           {simulationRunning ? (
@@ -264,6 +129,15 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#9CA3AF',
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  errorText: {
+    color: '#991B1B',
+    fontSize: 14,
   },
   listContent: {
     paddingVertical: 12,
